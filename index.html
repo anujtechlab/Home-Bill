@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070f" />
+  <title>Home Electricity Bill Calculator</title>
+  <style>
+    /* ============================================================
+       TOKENS
+       ============================================================ */
+    :root {
+      --text: #eaf0ff;
+      --muted: rgba(190, 208, 255, 0.58);
+      --muted-2: rgba(190, 208, 255, 0.36);
+      --accent: #8aa4ff;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --r-card: 28px;
+      --r-btn: 18px;
+      --r-input: 14px;
+      --r-tile: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 28px 16px calc(40px + env(safe-area-inset-bottom));
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display",
+        "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background: #05070f;
+      overflow-x: hidden;
+    }
+
+    /* ============================================================
+       AMBIENT GRADIENT + NOISE + VIGNETTE
+       ============================================================ */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-image:
+        radial-gradient(720px 560px at 6% -10%, rgba(72, 112, 255, 0.55), transparent 62%),
+        radial-gradient(640px 500px at 102% -4%, rgba(20, 168, 172, 0.44), transparent 58%),
+        radial-gradient(820px 660px at 86% 106%, rgba(140, 72, 232, 0.46), transparent 64%),
+        radial-gradient(560px 460px at -4% 104%, rgba(230, 86, 164, 0.22), transparent 60%),
+        linear-gradient(170deg, #05070f 0%, #0a1024 46%, #060812 100%);
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.5;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E"),
+        radial-gradient(120% 85% at 50% 0%, transparent 42%, rgba(0, 0, 0, 0.55) 100%);
+      background-size: 140px 140px, auto;
+      mix-blend-mode: overlay;
+    }
+
+    .container {
+      max-width: 620px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    /* ============================================================
+       HEADER
+       ============================================================ */
+    .app-header {
+      text-align: center;
+      margin: 6px 0 26px;
+      padding: 0 8px;
+    }
+    .logo-badge {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 16px;
+      display: grid;
+      place-items: center;
+      border-radius: 20px;
+      color: #cdd9ff;
+      background:
+        radial-gradient(120% 100% at 28% -12%, rgba(255, 255, 255, 0.5), transparent 55%),
+        linear-gradient(180deg, rgba(120, 150, 255, 0.44), rgba(58, 78, 200, 0.28));
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      box-shadow:
+        0 14px 36px rgba(66, 96, 240, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.62),
+        inset 0 -2px 10px rgba(0, 0, 0, 0.16);
+      animation: logoPulse 5.5s ease-in-out infinite;
+    }
+    .logo-badge svg { width: 26px; height: 26px; }
+    @keyframes logoPulse {
+      0%, 100% {
+        box-shadow:
+          0 14px 36px rgba(66, 96, 240, 0.42),
+          inset 0 1px 0 rgba(255, 255, 255, 0.62),
+          inset 0 -2px 10px rgba(0, 0, 0, 0.16);
+      }
+      50% {
+        box-shadow:
+          0 20px 52px rgba(66, 96, 240, 0.6),
+          inset 0 1px 0 rgba(255, 255, 255, 0.72),
+          inset 0 -2px 10px rgba(0, 0, 0, 0.16);
+      }
+    }
+
+    h1 {
+      margin: 0 0 9px;
+      font-size: clamp(1.42rem, 5.6vw, 1.72rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      background: linear-gradient(180deg, #ffffff 18%, #a9bcff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .subtitle {
+      margin: 0 auto;
+      max-width: 36ch;
+      font-size: 0.83rem;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    /* ============================================================
+       LIQUID GLASS CARD
+       ============================================================ */
+    .card {
+      position: relative;
+      isolation: isolate;
+      padding: 22px;
+      margin-bottom: 16px;
+      border-radius: var(--r-card);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.035) 100%);
+      backdrop-filter: blur(30px) saturate(180%) brightness(1.03);
+      -webkit-backdrop-filter: blur(30px) saturate(180%) brightness(1.03);
+      box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.55),
+        0 6px 18px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+        inset 1px 0 0 rgba(255, 255, 255, 0.10),
+        inset -1px 0 0 rgba(255, 255, 255, 0.10),
+        inset 0 -28px 50px rgba(0, 0, 0, 0.10);
+      overflow: hidden;
+      animation: rise 0.55s var(--ease) both;
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* specular blob */
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background:
+        radial-gradient(120% 85% at 10% -12%, rgba(255, 255, 255, 0.34), transparent 52%),
+        radial-gradient(80% 60% at 92% 108%, rgba(140, 170, 255, 0.10), transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    /* gradient rim (light catching the edge) */
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(255, 255, 255, 0.14) 20%,
+        rgba(255, 255, 255, 0.02) 42%,
+        rgba(255, 255, 255, 0.05) 65%,
+        rgba(255, 255, 255, 0.46) 100%);
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .card > * { position: relative; z-index: 2; }
+
+    /* ============================================================
+       INPUT CARD
+       ============================================================ */
+    .grid-header {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-size: 0.61rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+    }
+
+    .meter-row {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 11px;
+    }
+
+    .meter-label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .meter-label .name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .meter-label .dot {
+      width: 8px;
+      height: 8px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--dot, #7aa7ff);
+      box-shadow: 0 0 10px var(--dot, #7aa7ff);
+    }
+    .meter-label .sub {
+      font-size: 0.67rem;
+      font-weight: 500;
+      color: var(--muted-2);
+      padding-left: 15px;
+    }
+
+    .input-card input {
+      width: 100%;
+      padding: 13px 13px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      border-radius: var(--r-input);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.17));
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05),
+        0 1px 0 rgba(255, 255, 255, 0.06);
+      -webkit-appearance: none;
+      appearance: none;
+      transition: background 0.2s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+    .input-card input::placeholder { color: rgba(180, 200, 255, 0.3); }
+    .input-card input:hover {
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.13));
+    }
+    .input-card input:focus {
+      outline: none;
+      border-color: rgba(138, 164, 255, 0.75);
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.1));
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.35),
+        0 0 0 4px rgba(110, 140, 255, 0.18),
+        0 0 24px rgba(110, 140, 255, 0.18);
+    }
+    .input-card input[type="number"]::-webkit-outer-spin-button,
+    .input-card input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .input-card input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    .bill-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: end;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .field-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.61rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+    }
+
+    /* ============================================================
+       LIQUID GLASS BUTTONS
+       ============================================================ */
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .btn-primary { grid-column: 1 / -1; }
+
+    .btn {
+      position: relative;
+      isolation: isolate;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 14px 18px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
+      color: var(--text);
+      cursor: pointer;
+      border: none;
+      border-radius: var(--r-btn);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.045));
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.45),
+        0 2px 6px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+        inset 1px 0 0 rgba(255, 255, 255, 0.12),
+        inset -1px 0 0 rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.16s var(--ease), box-shadow 0.3s var(--ease), filter 0.3s var(--ease);
+    }
+    /* specular blob */
+    .btn::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(120% 100% at 18% -25%, rgba(255, 255, 255, 0.62), transparent 55%);
+      pointer-events: none;
+      z-index: -1;
+    }
+    /* glass rim */
+    .btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.78) 0%,
+        rgba(255, 255, 255, 0.15) 25%,
+        rgba(255, 255, 255, 0.02) 50%,
+        rgba(255, 255, 255, 0.12) 75%,
+        rgba(255, 255, 255, 0.56) 100%);
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .btn > * { position: relative; z-index: 3; }
+
+    .btn-icon {
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .btn-icon svg { width: 17px; height: 17px; }
+
+    .btn-primary {
+      color: #ffffff;
+      background:
+        linear-gradient(180deg, rgba(120, 152, 255, 0.62), rgba(64, 88, 220, 0.5));
+      box-shadow:
+        0 18px 40px rgba(66, 96, 240, 0.46),
+        0 3px 8px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.72),
+        inset 0 -2px 10px rgba(0, 0, 0, 0.18),
+        inset 1px 0 0 rgba(255, 255, 255, 0.26),
+        inset -1px 0 0 rgba(255, 255, 255, 0.26);
+    }
+    .btn-primary::before {
+      background: radial-gradient(120% 100% at 18% -25%, rgba(255, 255, 255, 0.72), transparent 55%);
+    }
+
+    .btn-success {
+      width: 100%;
+      margin-top: 16px;
+      padding: 15px 18px;
+      color: #eafffb;
+      background:
+        linear-gradient(180deg, rgba(40, 224, 184, 0.56), rgba(10, 148, 118, 0.46));
+      box-shadow:
+        0 18px 40px rgba(16, 185, 129, 0.36),
+        0 3px 8px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.66),
+        inset 0 -2px 10px rgba(0, 0, 0, 0.16),
+        inset 1px 0 0 rgba(255, 255, 255, 0.24),
+        inset -1px 0 0 rgba(255, 255, 255, 0.24);
+    }
+    .btn-success::before {
+      background: radial-gradient(120% 100% at 18% -25%, rgba(255, 255, 255, 0.72), transparent 55%);
+    }
+
+    .btn:active {
+      transform: translateY(1px) scale(0.985);
+      filter: brightness(0.97);
+    }
+    .btn:focus-visible {
+      outline: none;
+      box-shadow:
+        0 0 0 4px rgba(120, 150, 255, 0.35),
+        0 14px 32px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    @media (hover: hover) {
+      .btn:hover { transform: translateY(-1.5px); filter: brightness(1.07); }
+      .btn-primary:hover {
+        box-shadow:
+          0 22px 48px rgba(66, 96, 240, 0.58),
+          0 3px 8px rgba(0, 0, 0, 0.35),
+          inset 0 1px 0 rgba(255, 255, 255, 0.78),
+          inset 0 -2px 10px rgba(0, 0, 0, 0.18),
+          inset 1px 0 0 rgba(255, 255, 255, 0.3),
+          inset -1px 0 0 rgba(255, 255, 255, 0.3);
+      }
+      .btn-success:hover {
+        box-shadow:
+          0 22px 48px rgba(16, 185, 129, 0.48),
+          0 3px 8px rgba(0, 0, 0, 0.35),
+          inset 0 1px 0 rgba(255, 255, 255, 0.72),
+          inset 0 -2px 10px rgba(0, 0, 0, 0.16),
+          inset 1px 0 0 rgba(255, 255, 255, 0.28),
+          inset -1px 0 0 rgba(255, 255, 255, 0.28);
+      }
+    }
+
+    /* ============================================================
+       ERROR
+       ============================================================ */
+    .error {
+      display: none;
+      margin-top: 16px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #ffb9b9;
+      border: 1px solid rgba(255, 120, 120, 0.32);
+      background: linear-gradient(180deg, rgba(255, 80, 80, 0.18), rgba(255, 80, 80, 0.06));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* ============================================================
+       RESULTS — STAT TILES
+       ============================================================ */
+    #results { display: none; }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .stat-box {
+      position: relative;
+      padding: 14px 8px 12px;
+      text-align: center;
+      border-radius: var(--r-tile);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.025));
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 6px 14px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+    .stat-box::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(100% 80% at 50% -20%, rgba(255, 255, 255, 0.18), transparent 60%);
+      pointer-events: none;
+    }
+    .stat-icon {
+      width: 26px;
+      height: 26px;
+      margin: 0 auto 7px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #b9c8ff;
+    }
+    .stat-icon svg { width: 13px; height: 13px; }
+
+    .stat-units .stat-icon {
+      background: linear-gradient(180deg, rgba(120, 150, 255, 0.30), rgba(60, 80, 200, 0.16));
+      color: #b9c8ff;
+    }
+    .stat-rate .stat-icon {
+      background: linear-gradient(180deg, rgba(94, 234, 212, 0.28), rgba(10, 150, 120, 0.16));
+      color: #8ef0dd;
+    }
+    .stat-share .stat-icon {
+      background: linear-gradient(180deg, rgba(196, 155, 255, 0.30), rgba(110, 60, 200, 0.16));
+      color: #d6b8ff;
+    }
+
+    .stat-box .label {
+      font-size: 0.57rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+    }
+    .stat-box .value {
+      margin-top: 4px;
+      font-size: clamp(0.82rem, 3vw, 1rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+    }
+    .stat-units .value { color: #b9c8ff; }
+    .stat-rate .value { color: #8ef0dd; }
+    .stat-share .value { color: #d6b8ff; }
+
+    .section-label {
+      margin: 0 0 10px;
+      font-size: 0.61rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+    }
+
+    /* ============================================================
+       PERSON CARDS
+       ============================================================ */
+    #resultBody { display: grid; gap: 10px; }
+
+    .person-card {
+      position: relative;
+      padding: 14px 15px;
+      border-radius: var(--r-tile);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02));
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 4px 12px rgba(0, 0, 0, 0.18);
+      overflow: hidden;
+      animation: rise 0.45s var(--ease) both;
+    }
+    #resultBody .person-card:nth-child(1) { animation-delay: 0.03s; }
+    #resultBody .person-card:nth-child(2) { animation-delay: 0.07s; }
+    #resultBody .person-card:nth-child(3) { animation-delay: 0.11s; }
+    #resultBody .person-card:nth-child(4) { animation-delay: 0.15s; }
+
+    .person-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: linear-gradient(180deg, var(--c, #7aa7ff), transparent);
+      opacity: 0.9;
+    }
+
+    .person-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .person-id {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+    .avatar {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #fff;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 60%),
+        var(--c, #7aa7ff);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        0 6px 14px rgba(0, 0, 0, 0.3);
+    }
+    .person-text { min-width: 0; }
+    .person-name {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #fff;
+    }
+    .person-sub {
+      display: block;
+      margin-top: 2px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .person-pay {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: #eaf0ff;
+      white-space: nowrap;
+    }
+
+    .person-bar {
+      position: relative;
+      height: 6px;
+      margin: 12px 0 9px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+    .person-bar span {
+      position: absolute;
+      inset: 0 auto 0 0;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--c, #7aa7ff), rgba(255, 255, 255, 0.72));
+      box-shadow: 0 0 12px var(--c, #7aa7ff);
+    }
+    .person-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.69rem;
+      color: var(--muted-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .total-card {
+      --c: #a9b6d6;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03));
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    .total-card::before {
+      background: linear-gradient(180deg, rgba(169, 182, 214, 0.9), transparent);
+    }
+    .total-card .avatar {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0) 60%),
+        #6b7ba8;
+    }
+    .total-card .person-pay { color: #ffffff; }
+    .total-card .person-bar span {
+      background: linear-gradient(90deg, rgba(169, 182, 214, 0.9), rgba(255, 255, 255, 0.75));
+      box-shadow: 0 0 12px rgba(169, 182, 214, 0.6);
+    }
+
+    /* ============================================================
+       CALCULATION NOTES
+       ============================================================ */
+    .details {
+      margin-top: 16px;
+      padding: 15px 16px;
+      border-radius: var(--r-tile);
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .notes-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 0.61rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .notes-head svg { width: 14px; height: 14px; color: var(--accent); flex-shrink: 0; }
+    .notes-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 9px;
+    }
+    .notes-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-size: 0.76rem;
+      line-height: 1.45;
+    }
+    .notes-list li span {
+      flex-shrink: 0;
+      font-size: 0.63rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+    }
+    .notes-list li strong {
+      color: #cfd9ff;
+      font-weight: 600;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ============================================================
+       MESSAGE PREVIEW
+       ============================================================ */
+    .preview {
+      margin-top: 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.025);
+      overflow: hidden;
+    }
+    .preview summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      list-style: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .preview summary::-webkit-details-marker { display: none; }
+    .preview summary::after {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: rotate(45deg);
+      transition: transform 0.25s var(--ease);
+      flex-shrink: 0;
+    }
+    .preview[open] summary::after { transform: rotate(-135deg); }
+    .preview pre {
+      margin: 0;
+      padding: 0 15px 15px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      color: #b9c6e8;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ============================================================
+       TOAST
+       ============================================================ */
+    .copy-msg {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 24px);
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      max-width: calc(100vw - 32px);
+      padding: 12px 18px;
+      border-radius: 999px;
+      font-size: 0.81rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #eafffb;
+      white-space: nowrap;
+      background:
+        linear-gradient(180deg, rgba(40, 224, 184, 0.36), rgba(10, 148, 118, 0.3));
+      border: 1px solid rgba(94, 234, 212, 0.45);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      box-shadow:
+        0 18px 44px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+    .copy-msg::before {
+      content: "";
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235eead4' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .copy-msg:not(:empty) {
+      animation: toastInOut 3.4s var(--ease) both;
+    }
+    @keyframes toastInOut {
+      0%   { opacity: 0; transform: translate(-50%, 24px) scale(0.94); }
+      10%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      85%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, 10px) scale(0.97); }
+    }
+
+    /* ============================================================
+       RESPONSIVE
+       ============================================================ */
+    @media (min-width: 640px) {
+      .btn-group { grid-template-columns: 1.4fr 1fr 1fr; }
+      .btn-primary { grid-column: auto; }
+    }
+
+    @media (max-width: 620px) {
+      .card { padding: 18px; border-radius: 24px; }
+
+      .grid-header { display: none; }
+
+      .meter-row {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 0;
+        padding: 13px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .meter-label {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 2px;
+      }
+      .meter-label .sub { padding-left: 0; }
+
+      .bill-row {
+        margin-top: 0;
+        padding-top: 15px;
+        border-top: none;
+      }
+
+      .summary-strip { gap: 8px; }
+      .stat-box { padding: 12px 6px 10px; }
+      .stat-icon { width: 22px; height: 22px; margin-bottom: 6px; }
+      .stat-icon svg { width: 12px; height: 12px; }
+      .person-pay { font-size: 1rem; }
+
+      .btn-group { grid-template-columns: 1fr 1fr; }
+      .btn-primary { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 380px) {
+      body { padding-left: 12px; padding-right: 12px; }
+      .card { padding: 15px; }
+      .summary-strip { gap: 6px; }
+      .stat-box { padding: 10px 4px 9px; }
+      .avatar { width: 32px; height: 32px; font-size: 0.82rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header class="app-header">
+      <div class="logo-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+      </div>
+      <h1>Electricity Bill Splitter</h1>
+      <p class="subtitle">Subtracts Tillu from RP, then splits Tillu equally among RP, RK &amp; RB.</p>
+    </header>
+
+    <!-- ================= INPUT CARD ================= -->
+    <section class="card input-card">
+      <div class="grid-header">
+        <div>Meter</div>
+        <div>Last Month</div>
+        <div>This Month</div>
+      </div>
+
+      <div class="meter-row">
+        <div class="meter-label" style="--dot:#7aa7ff">
+          <span class="name"><span class="dot"></span>RP</span>
+          <span class="sub">Includes Tillu</span>
+        </div>
+        <input type="number" id="rpPrev" placeholder="Prev" inputmode="decimal" aria-label="RP last month" />
+        <input type="number" id="rpCurr" placeholder="Latest" inputmode="decimal" aria-label="RP this month" />
+      </div>
+
+      <div class="meter-row">
+        <div class="meter-label" style="--dot:#5eead4">
+          <span class="name"><span class="dot"></span>RK</span>
+        </div>
+        <input type="number" id="rkPrev" placeholder="Prev" inputmode="decimal" aria-label="RK last month" />
+        <input type="number" id="rkCurr" placeholder="Latest" inputmode="decimal" aria-label="RK this month" />
+      </div>
+
+      <div class="meter-row">
+        <div class="meter-label" style="--dot:#c49bff">
+          <span class="name"><span class="dot"></span>RB</span>
+        </div>
+        <input type="number" id="rbPrev" placeholder="Prev" inputmode="decimal" aria-label="RB last month" />
+        <input type="number" id="rbCurr" placeholder="Latest" inputmode="decimal" aria-label="RB this month" />
+      </div>
+
+      <div class="meter-row">
+        <div class="meter-label" style="--dot:#fbbf24">
+          <span class="name"><span class="dot"></span>Tillu</span>
+          <span class="sub">Shared &divide; 3</span>
+        </div>
+        <input type="number" id="tilluPrev" placeholder="Prev" inputmode="decimal" aria-label="Tillu last month" />
+        <input type="number" id="tilluCurr" placeholder="Latest" inputmode="decimal" aria-label="Tillu this month" />
+      </div>
+
+      <div class="bill-row">
+        <div>
+          <label class="field-label" for="billAmount">Bill Amount (Rs)</label>
+          <input type="number" id="billAmount" placeholder="e.g. 3380" inputmode="decimal" />
+        </div>
+        <div>
+          <label class="field-label" for="billMonth">Month (Optional)</label>
+          <input type="text" id="billMonth" placeholder="e.g. Jan 2027" />
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="calculateBill()">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </span>
+          <span>Calculate Bill</span>
+        </button>
+        <button class="btn btn-secondary" onclick="loadSample()">
+          <span>Dec 2026 Sample</span>
+        </button>
+        <button class="btn btn-secondary" onclick="shiftMonth()">
+          <span>Next Month &rarr;</span>
+        </button>
+      </div>
+
+      <div id="errorBox" class="error"></div>
+    </section>
+
+    <!-- ================= RESULTS CARD ================= -->
+    <section id="results" class="card results-card">
+      <div class="summary-strip">
+        <div class="stat-box stat-units">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </div>
+          <div class="label">Total Units</div>
+          <div class="value" id="outTotalUnits">-</div>
+        </div>
+        <div class="stat-box stat-rate">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+              <line x1="7" y1="7" x2="7.01" y2="7"></line>
+            </svg>
+          </div>
+          <div class="label">Rate / Unit</div>
+          <div class="value" id="outRate">-</div>
+        </div>
+        <div class="stat-box stat-share">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </div>
+          <div class="label">Tillu Share</div>
+          <div class="value" id="outTilluShare">-</div>
+        </div>
+      </div>
+
+      <div class="section-label">Who Pays What</div>
+      <div id="resultBody"></div>
+
+      <div class="details" id="detailsBox"></div>
+
+      <details class="preview">
+        <summary>Preview message</summary>
+        <pre id="summaryPreview"></pre>
+      </details>
+
+      <button class="btn btn-success" onclick="copySummary()">
+        <span class="btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </span>
+        <span>Copy WhatsApp Summary</span>
+      </button>
+    </section>
+
+  </div>
+
+  <!-- Toast lives outside the glass card so fixed positioning works -->
+  <div id="copyMsg" class="copy-msg"></div>
+
+  <script>
+    const FIELDS = ["rpPrev", "rpCurr", "rkPrev", "rkCurr", "rbPrev", "rbCurr", "tilluPrev", "tilluCurr", "billAmount", "billMonth"];
+    const COLORS = { RP: "#7aa7ff", RK: "#5eead4", RB: "#c49bff", Tillu: "#fbbf24" };
+    let lastSummaryText = "";
+
+    function saveInputs() {
+      try {
+        const data = {};
+        FIELDS.forEach(id => data[id] = document.getElementById(id).value);
+        localStorage.setItem("home_bill_calc_v1", JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    function loadSavedInputs() {
+      try {
+        const saved = localStorage.getItem("home_bill_calc_v1");
+        if (!saved) return;
+        const data = JSON.parse(saved);
+        FIELDS.forEach(id => {
+          if (data[id] !== undefined) document.getElementById(id).value = data[id];
+        });
+      } catch (e) {}
+    }
+
+    function showError(msg) {
+      const box = document.getElementById("errorBox");
+      box.textContent = msg;
+      box.style.display = "block";
+      document.getElementById("results").style.display = "none";
+    }
+
+    function clearError() {
+      document.getElementById("errorBox").style.display = "none";
+    }
+
+    function roundToTargetSum(exactValues, targetSum) {
+      const floors = exactValues.map(v => Math.floor(v));
+      let remainder = Math.round(targetSum) - floors.reduce((a, b) => a + b, 0);
+      const indexed = exactValues.map((v, i) => ({ i, frac: v - Math.floor(v) }));
+      indexed.sort((a, b) => b.frac - a.frac);
+      const rounded = [...floors];
+      for (let k = 0; k < remainder; k++) {
+        rounded[indexed[k % indexed.length].i] += 1;
+      }
+      return rounded;
+    }
+
+    function calculateBill() {
+      clearError();
+      const getNum = id => parseFloat(document.getElementById(id).value);
+
+      const rpPrev = getNum("rpPrev"), rpCurr = getNum("rpCurr");
+      const rkPrev = getNum("rkPrev"), rkCurr = getNum("rkCurr");
+      const rbPrev = getNum("rbPrev"), rbCurr = getNum("rbCurr");
+      const tilluPrev = getNum("tilluPrev"), tilluCurr = getNum("tilluCurr");
+      const billAmount = getNum("billAmount");
+      const billMonth = document.getElementById("billMonth").value.trim();
+
+      if ([rpPrev, rpCurr, rkPrev, rkCurr, rbPrev, rbCurr, tilluPrev, tilluCurr, billAmount].some(isNaN)) {
+        return showError("Please enter valid numbers in all meter reading fields and the bill amount.");
+      }
+
+      const meters = [
+        { name: "RP", prev: rpPrev, curr: rpCurr },
+        { name: "RK", prev: rkPrev, curr: rkCurr },
+        { name: "RB", prev: rbPrev, curr: rbCurr },
+        { name: "Tillu", prev: tilluPrev, curr: tilluCurr }
+      ];
+      for (const m of meters) {
+        if (m.curr < m.prev) {
+          return showError(`${m.name}: This month's reading (${m.curr}) cannot be smaller than last month's (${m.prev}).`);
+        }
+      }
+
+      if (billAmount <= 0) {
+        return showError("Total bill amount must be greater than 0.");
+      }
+
+      const rpRaw = rpCurr - rpPrev;
+      const rkUnits = rkCurr - rkPrev;
+      const rbUnits = rbCurr - rbPrev;
+      const tilluUnits = tilluCurr - tilluPrev;
+
+      if (rpRaw < tilluUnits) {
+        return showError(`RP raw units (${rpRaw}) cannot be smaller than Tillu units (${tilluUnits}), since Tillu is inside RP's meter.`);
+      }
+
+      const rpReal = rpRaw - tilluUnits;
+      const totalUnits = rpReal + rkUnits + rbUnits + tilluUnits;
+
+      if (totalUnits <= 0) {
+        return showError("Total consumed units must be greater than 0.");
+      }
+
+      const rate = billAmount / totalUnits;
+      const tilluShareUnits = tilluUnits / 3;
+      const tilluTotalCost = tilluUnits * rate;
+      const tilluShareCost = tilluTotalCost / 3;
+
+      const people = [
+        { name: "RP", ownUnits: rpReal },
+        { name: "RK", ownUnits: rkUnits },
+        { name: "RB", ownUnits: rbUnits }
+      ].map(p => {
+        const totUnits = p.ownUnits + tilluShareUnits;
+        const ownCost = p.ownUnits * rate;
+        const exactTotal = ownCost + tilluShareCost;
+        return { ...p, totUnits, ownCost, exactTotal };
+      });
+
+      const roundedTotals = roundToTargetSum(people.map(p => p.exactTotal), billAmount);
+      people.forEach((p, i) => p.rounded = roundedTotals[i]);
+
+      document.getElementById("outTotalUnits").textContent = totalUnits.toFixed(0);
+      document.getElementById("outRate").textContent = "Rs " + rate.toFixed(2);
+      document.getElementById("outTilluShare").textContent = "Rs " + tilluShareCost.toFixed(2);
+
+      /* ---------- Person cards (presentation) ---------- */
+      const totalRounded = roundedTotals.reduce((a, b) => a + b, 0);
+      const totalOwn = rpReal + rkUnits + rbUnits;
+
+      const personHTML = people.map(p => {
+        const c = COLORS[p.name] || "#7aa7ff";
+        const pct = billAmount > 0 ? Math.max(0, Math.min(100, (p.rounded / billAmount) * 100)) : 0;
+        return `
+          <div class="person-card" style="--c:${c}">
+            <div class="person-top">
+              <div class="person-id">
+                <span class="avatar">${p.name.charAt(0)}</span>
+                <div class="person-text">
+                  <span class="person-name">${p.name}</span>
+                  <span class="person-sub">${p.ownUnits.toFixed(0)} own &middot; ${tilluShareUnits.toFixed(2)} Tillu</span>
+                </div>
+              </div>
+              <div class="person-pay">Rs ${p.rounded}</div>
+            </div>
+            <div class="person-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+            <div class="person-foot">
+              <span>Total ${p.totUnits.toFixed(2)} units</span>
+              <span>Exact Rs ${p.exactTotal.toFixed(2)}</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      const totalHTML = `
+        <div class="person-card total-card">
+          <div class="person-top">
+            <div class="person-id">
+              <span class="avatar">&Sigma;</span>
+              <div class="person-text">
+                <span class="person-name">Total</span>
+                <span class="person-sub">${totalOwn.toFixed(0)} own &middot; ${tilluUnits} Tillu</span>
+              </div>
+            </div>
+            <div class="person-pay">Rs ${totalRounded}</div>
+          </div>
+          <div class="person-bar"><span style="width:100%"></span></div>
+          <div class="person-foot">
+            <span>${totalUnits.toFixed(2)} total units</span>
+            <span>Bill Rs ${billAmount.toFixed(2)}</span>
+          </div>
+        </div>`;
+
+      document.getElementById("resultBody").innerHTML = personHTML + totalHTML;
+
+      /* ---------- Calculation notes ---------- */
+      document.getElementById("detailsBox").innerHTML = `
+        <div class="notes-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span>Calculation Notes</span>
+        </div>
+        <ul class="notes-list">
+          <li><span>RP raw</span><strong>${rpCurr} &minus; ${rpPrev} = ${rpRaw} units</strong></li>
+          <li><span>Tillu</span><strong>${tilluCurr} &minus; ${tilluPrev} = ${tilluUnits} units &middot; Rs ${tilluTotalCost.toFixed(2)} &rarr; ${tilluShareUnits.toFixed(2)} u / Rs ${tilluShareCost.toFixed(2)} each</strong></li>
+          <li><span>RP personal</span><strong>${rpRaw} &minus; ${tilluUnits} = ${rpReal} units</strong></li>
+          <li><span>Rate</span><strong>Rs ${billAmount} &divide; ${totalUnits} units = Rs ${rate.toFixed(4)} / unit</strong></li>
+        </ul>
+      `;
+
+      const heading = billMonth ? `Electricity Bill (${billMonth})` : "Electricity Bill Summary";
+      lastSummaryText = [
+        heading,
+        `Total Bill: Rs ${billAmount} | Total Units: ${totalUnits} | Rate: Rs ${rate.toFixed(2)}/unit`,
+        `Tillu: ${tilluUnits} units (Rs ${tilluShareCost.toFixed(2)} each)`,
+        ``,
+        `RP: Rs ${people[0].rounded} (${rpReal} own + ${tilluShareUnits.toFixed(2)} Tillu)`,
+        `RK: Rs ${people[1].rounded} (${rkUnits} own + ${tilluShareUnits.toFixed(2)} Tillu)`,
+        `RB: Rs ${people[2].rounded} (${rbUnits} own + ${tilluShareUnits.toFixed(2)} Tillu)`
+      ].join("\n");
+
+      const pv = document.getElementById("summaryPreview");
+      if (pv) pv.textContent = lastSummaryText;
+
+      document.getElementById("results").style.display = "block";
+      document.getElementById("copyMsg").textContent = "";
+      saveInputs();
+    }
+
+    function loadSample() {
+      document.getElementById("rpPrev").value = 16174;
+      document.getElementById("rpCurr").value = 16415;
+      document.getElementById("rkPrev").value = 438;
+      document.getElementById("rkCurr").value = 562;
+      document.getElementById("rbPrev").value = 11843;
+      document.getElementById("rbCurr").value = 11918;
+      document.getElementById("tilluPrev").value = 4910;
+      document.getElementById("tilluCurr").value = 4999;
+      document.getElementById("billAmount").value = 3380;
+      document.getElementById("billMonth").value = "Dec 2026";
+      calculateBill();
+    }
+
+    function shiftMonth() {
+      ["rp", "rk", "rb", "tillu"].forEach(prefix => {
+        const currVal = document.getElementById(prefix + "Curr").value;
+        if (currVal !== "") {
+          document.getElementById(prefix + "Prev").value = currVal;
+          document.getElementById(prefix + "Curr").value = "";
+        }
+      });
+      document.getElementById("billAmount").value = "";
+      document.getElementById("billMonth").value = "";
+      document.getElementById("results").style.display = "none";
+      clearError();
+      saveInputs();
+    }
+
+    function copySummary() {
+      const msg = document.getElementById("copyMsg");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastSummaryText).then(() => {
+          msg.textContent = "Summary copied! Ready to paste in WhatsApp.";
+        }).catch(() => fallbackCopy(msg));
+      } else {
+        fallbackCopy(msg);
+      }
+    }
+
+    function fallbackCopy(msg) {
+      const ta = document.createElement("textarea");
+      ta.value = lastSummaryText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      msg.textContent = "Summary copied! Ready to paste in WhatsApp.";
+    }
+
+    window.addEventListener("DOMContentLoaded", loadSavedInputs);
+  </script>
+</body>
+</html>
